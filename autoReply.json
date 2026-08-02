@@ -1,0 +1,22 @@
+[
+  {
+    "keyword": "harga",
+    "response": "Halo kak! Bakso kami mulai dari Rp15.000/porsi. Ada juga paket komplit Rp25.000 😊"
+  },
+  {
+    "keyword": "alamat",
+    "response": "Alamat kami: [isi alamat toko di sini]. Ditunggu ya kak!"
+  },
+  {
+    "keyword": "buka",
+    "response": "Kami buka setiap hari jam 10.00 - 21.00 WIB"
+  },
+  {
+    "keyword": "gold",
+    "response": "Mau belajar trading gold bareng-bareng? Follow @goldjourney.id di Instagram/TikTok ya!"
+  },
+  {
+    "keyword": "ojol",
+    "response": "Bisa pesan lewat GoFood/GrabFood juga kak, cari 'Bakso [Nama Toko]'"
+  }
+]
