@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>Panel Bot WhatsApp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #0f1720;
+    color: #e6edf3;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #8b98a5; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: #161d27;
+    border: 1px solid #263140;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .status-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; }
+  .dot.connecting { background: #f2a33c; }
+  .dot.connected { background: #3fb950; }
+  #qrBox { text-align: center; margin-top: 10px; }
+  #qrBox img { width: 220px; height: 220px; border-radius: 8px; background: #fff; padding: 8px; }
+  button {
+    background: #2f81f7; color: #fff; border: none; padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button.danger { background: #e5484d; }
+  button.secondary { background: #30363d; }
+  .rule-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .rule-row input {
+    flex: 1; background: #0d1117; border: 1px solid #263140; color: #e6edf3;
+    padding: 6px 8px; border-radius: 6px; font-size: 13px;
+  }
+  .rule-row button { flex: none; }
+  #logBox { max-height: 260px; overflow-y: auto; font-size: 13px; }
+  .log-item { padding: 6px 0; border-bottom: 1px solid #202832; }
+  .log-item.out { color: #7ee787; }
+  .log-item.in { color: #9db4c0; }
+  .log-meta { color: #6e7681; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>🤖 Panel Bot WhatsApp</h1>
+  <div class="sub">Kelola koneksi &amp; auto-reply asisten WhatsApp kamu</div>
+
+  <div class="card">
+    <div class="status-row">
+      <div id="dot" class="dot"></div>
+      <strong id="statusText">Memuat status...</strong>
+    </div>
+    <div id="qrBox"></div>
+    <button class="danger" onclick="logoutBot()">Logout / Ganti Nomor</button>
+  </div>
+
+  <div class="card">
+    <h3>Aturan Auto-Reply</h3>
+    <div class="sub">Bot akan membalas otomatis kalau pesan masuk mengandung kata kunci di bawah. Ketik <b>!help</b> di WA untuk lihat menu, atau <b>!jam</b> untuk cek waktu.</div>
+    <div id="rulesContainer"></div>
+    <button class="secondary" onclick="addRuleRow()">+ Tambah Aturan</button>
+    <button onclick="saveRules()">💾 Simpan</button>
+  </div>
+
+  <div class="card">
+    <h3>Log Pesan Terbaru</h3>
+    <div id="logBox"></div>
+  </div>
+
+<script>
+const socket = io();
+
+function setStatus(status) {
+  const dot = document.getElementById('dot');
+  const text = document.getElementById('statusText');
+  dot.className = 'dot';
+  if (status === 'connected') {
+    dot.classList.add('connected');
+    text.textContent = 'Tersambung ✅';
+  } else if (status === 'connecting') {
+    dot.classList.add('connecting');
+    text.textContent = 'Menunggu scan QR...';
+  } else {
+    text.textContent = 'Terputus ❌';
+  }
+}
+
+socket.on('status', ({ status, qr }) => {
+  setStatus(status);
+  const qrBox = document.getElementById('qrBox');
+  qrBox.innerHTML = qr ? `<img src="${qr}" />` : '';
+});
+
+socket.on('log', (logs) => renderLogs(logs));
+
+function renderLogs(logs) {
+  const box = document.getElementById('logBox');
+  box.innerHTML = logs.map(l => `
+    <div class="log-item ${l.direction}">
+      <div>${l.direction === 'in' ? '📩' : '📤'} ${escapeHtml(l.text)}</div>
+      <div class="log-meta">${l.from} • ${new Date(l.time).toLocaleString('id-ID')}</div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let rules = [];
+
+async function loadRules() {
+  const res = await fetch('/api/rules');
+  rules = await res.json();
+  renderRules();
+}
+
+function renderRules() {
+  const container = document.getElementById('rulesContainer');
+  container.innerHTML = rules.map((r, i) => `
+    <div class="rule-row">
+      <input value="${escapeAttr(r.keyword)}" placeholder="kata kunci" onchange="rules[${i}].keyword=this.value" />
+      <input value="${escapeAttr(r.response)}" placeholder="balasan otomatis" onchange="rules[${i}].response=this.value" />
+      <button class="danger" onclick="removeRule(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function escapeAttr(s) {
+  return (s || '').replace(/"/g, '&quot;');
+}
+
+function addRuleRow() {
+  rules.push({ keyword: '', response: '' });
+  renderRules();
+}
+
+function removeRule(i) {
+  rules.splice(i, 1);
+  renderRules();
+}
+
+async function saveRules() {
+  await fetch('/api/rules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(rules),
+  });
+  alert('Aturan tersimpan!');
+}
+
+async function logoutBot() {
+  if (!confirm('Yakin mau logout dan scan QR ulang?')) return;
+  await fetch('/api/logout', { method: 'POST' });
+}
+
+// init
+fetch('/api/status').then(r => r.json()).then(d => {
+  setStatus(d.status);
+  document.getElementById('qrBox').innerHTML = d.qr ? `<img src="${d.qr}" />` : '';
+});
+fetch('/api/logs').then(r => r.json()).then(renderLogs);
+loadRules();
+</script>
+</body>
+</html>
