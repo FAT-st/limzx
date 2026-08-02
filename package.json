@@ -1,0 +1,16 @@
+{
+  "name": "whatsapp-bot-panel",
+  "version": "1.0.0",
+  "description": "Bot WhatsApp asisten dengan panel web sederhana",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5",
+    "qrcode": "^1.5.3",
+    "pino": "^9.2.0"
+  }
+}
